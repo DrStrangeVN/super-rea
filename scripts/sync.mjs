@@ -18,7 +18,13 @@ function run(cmd, args, cwd = ROOT) {
 }
 
 function shouldSkip(name) {
-  return name === ".git" || name === "node_modules" || name === ".DS_Store";
+  return (
+    name === ".git" ||
+    name === "node_modules" ||
+    name === "__pycache__" ||
+    name === ".DS_Store" ||
+    name.endsWith(".pyc")
+  );
 }
 
 function copyFiltered(src, dest) {
