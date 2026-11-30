@@ -1,0 +1,68 @@
+name: Upstream Engine Sync
+
+on:
+  schedule:
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Sync upstream engines
+        run: |
+          node scripts/sync.mjs
+          node scripts/sync.mjs --validate
+
+      - name: Check for upstream changes
+        id: changes
+        run: |
+          if [ -n "$(git status --porcelain)" ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Open or update sync PR
+        if: steps.changes.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B chore/upstream-sync
+          git add -A
+          git commit -m "chore: sync upstream REA engines"
+          git push -f origin chore/upstream-sync
+
+          BODY=$(node -e '
+            const fs = require("fs");
+            const lock = JSON.parse(fs.readFileSync("sources.lock.json", "utf8"));
+            const lines = ["Automated upstream sync for vendored `super-rea` engines:", ""];
+            for (const [k, v] of Object.entries(lock.engines)) {
+              const rev = v.sha ? `\`${v.sha.slice(0, 12)}\`` : `\`${v.version}\``;
+              lines.push(`- **${k}**: ${rev} (${v.fileCount} files)`);
+            }
+            console.log(lines.join("\n"));
+          ')
+
+          PR_NUM=$(gh pr list --head chore/upstream-sync --state open --json number --jq '.[0].number // empty')
+          if [ -n "$PR_NUM" ]; then
+            gh pr edit "$PR_NUM" --body "$BODY"
+          else
+            gh pr create --base main --head chore/upstream-sync \
+              --title "chore: sync upstream REA engines" \
+              --body "$BODY"
+          fi

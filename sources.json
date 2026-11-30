@@ -1,0 +1,74 @@
+{
+  "enginesDir": "skills/super-rea/engines",
+  "lockFile": "sources.lock.json",
+  "engines": {
+    "leanrea": {
+      "type": "git",
+      "repo": "https://github.com/aicodeking/leanrea.git",
+      "branch": "main",
+      "license": "MIT",
+      "copies": [
+        { "from": "leanrea", "to": "." }
+      ],
+      "entrySkill": "SKILL.md"
+    },
+    "rea": {
+      "type": "npm",
+      "package": "rea-agents",
+      "repo": "https://github.com/morluto/rea",
+      "license": "MIT",
+      "copies": [
+        { "from": "skills/reverse-engineer-anything", "to": "." }
+      ],
+      "entrySkill": "SKILL.md"
+    },
+    "reanimate": {
+      "type": "git",
+      "repo": "https://github.com/NiazMorshed2007/reanimate.git",
+      "branch": "main",
+      "license": "MIT",
+      "preserve": ["scripts/node_modules"],
+      "copies": [
+        { "from": "skills/reanimate", "to": "." }
+      ],
+      "entrySkill": "SKILL.md"
+    },
+    "rea-video": {
+      "type": "git",
+      "repo": "https://github.com/JuneYaooo/rea-video.git",
+      "branch": "main",
+      "license": "Apache-2.0",
+      "copies": [
+        { "from": "skills/rea-video", "to": "." }
+      ],
+      "entrySkill": "SKILL.md"
+    },
+    "replica": {
+      "type": "git",
+      "repo": "https://github.com/Jakeschincariol/replica-skill.git",
+      "branch": "main",
+      "license": "MIT",
+      "copies": [
+        { "from": "README.md", "to": "README.md" },
+        { "glob": "replica-*", "to": "." }
+      ],
+      "generateReplicaIndex": true,
+      "entrySkill": "INDEX.md"
+    },
+    "rea-games": {
+      "type": "git",
+      "repo": "https://github.com/erkamyaman/rea-games.git",
+      "branch": "main",
+      "license": "MIT",
+      "preserve": ["node_modules"],
+      "copies": [
+        { "from": "skills/rea-games", "to": "skills/rea-games" },
+        { "from": "docs/game-md.md", "to": "docs/game-md.md" },
+        { "from": "bin", "to": "bin" },
+        { "from": "lib", "to": "lib" },
+        { "from": "package.json", "to": "package.json" }
+      ],
+      "entrySkill": "skills/rea-games/SKILL.md"
+    }
+  }
+}

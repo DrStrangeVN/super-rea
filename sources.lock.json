@@ -1,0 +1,64 @@
+{
+  "schemaVersion": 1,
+  "engines": {
+    "leanrea": {
+      "type": "git",
+      "repo": "https://github.com/aicodeking/leanrea.git",
+      "license": "MIT",
+      "entrySkill": "SKILL.md",
+      "branch": "main",
+      "sha": "09ba4aa0217f82cd880f855a60b877f59f39b22b",
+      "commitDate": "2026-10-17T03:26:06Z",
+      "fileCount": 1
+    },
+    "rea": {
+      "type": "npm",
+      "repo": "https://github.com/morluto/rea",
+      "license": "MIT",
+      "entrySkill": "SKILL.md",
+      "package": "rea-agents",
+      "version": "7.0.0",
+      "fileCount": 9
+    },
+    "rea-games": {
+      "type": "git",
+      "repo": "https://github.com/erkamyaman/rea-games.git",
+      "license": "MIT",
+      "entrySkill": "skills/rea-games/SKILL.md",
+      "branch": "main",
+      "sha": "0131fac368173743ba28b4fd11b38c8f77103d92",
+      "commitDate": "2026-11-30T11:36:41+03:00",
+      "fileCount": 9
+    },
+    "rea-video": {
+      "type": "git",
+      "repo": "https://github.com/JuneYaooo/rea-video.git",
+      "license": "Apache-2.0",
+      "entrySkill": "SKILL.md",
+      "branch": "main",
+      "sha": "966fe40a3ca22bb15d3fab7935f0e24727163e20",
+      "commitDate": "2026-11-29T18:22:31-08:00",
+      "fileCount": 14
+    },
+    "reanimate": {
+      "type": "git",
+      "repo": "https://github.com/NiazMorshed2007/reanimate.git",
+      "license": "MIT",
+      "entrySkill": "SKILL.md",
+      "branch": "main",
+      "sha": "3f7a55a2986a84ca2173e86ee9127eefe31d046d",
+      "commitDate": "2026-10-31T18:49:35+06:00",
+      "fileCount": 19
+    },
+    "replica": {
+      "type": "git",
+      "repo": "https://github.com/Jakeschincariol/replica-skill.git",
+      "license": "MIT",
+      "entrySkill": "INDEX.md",
+      "branch": "main",
+      "sha": "77c9436fb3d18c3d58169efb8caf4fe906b0dc51",
+      "commitDate": "2026-10-03T08:07:14-04:00",
+      "fileCount": 29
+    }
+  }
+}

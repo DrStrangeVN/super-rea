@@ -1,0 +1,7 @@
+node_modules/
+**/node_modules/
+.DS_Store
+.tmp/
+*.log
+skills/super-rea/engines/reanimate/scripts/node_modules/
+skills/super-rea/engines/rea-games/node_modules/
