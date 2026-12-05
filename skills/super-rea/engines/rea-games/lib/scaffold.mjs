@@ -4,6 +4,7 @@ import path from "node:path";
 
 export function scaffold(root, name) {
   if (!/^[a-z0-9][a-z0-9-]*$/.test(name)) throw new Error("game names are lowercase letters, digits and dashes");
+  if (name === "all") throw new Error('"all" is reserved: verify and pack read it as every game, so a game of that name could not be reached');
   const dir = path.join(root, "games", name);
   if (fs.existsSync(dir)) throw new Error(`games/${name} already exists`);
   fs.mkdirSync(path.join(dir, "cases"), { recursive: true });
@@ -20,17 +21,18 @@ export function scaffold(root, name) {
 //   tape   every random number the original used, in order (the port reads them back)
 //   inputs what the player (and the clock) did, one entry per step
 //   trace  the state after each step, plus the initial state first; read it from the live game
-import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { stageCases } from "../../lib/stage.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
-export async function record() {
-  fs.mkdirSync(path.join(here, "cases"), { recursive: true });
-  // TODO: open the original, replace the clock / requestAnimationFrame / Math.random, play seeded input scripts,
-  // and write each case with fs.writeFileSync(path.join(here, "cases", \`\${name}.json\`), JSON.stringify(c)).
-  throw new Error("record.mjs is a stub: write the recorder for ${name}");
+export async function record({ dir = here } = {}) {
+  return stageCases(path.join(dir, "cases"), async (write) => {
+    // TODO: open the original, replace the clock / requestAnimationFrame / Math.random, play seeded input scripts,
+    // and write each case with write(\`\${name}.json\`, JSON.stringify(c)).
+    throw new Error("record.mjs is a stub: write the recorder for ${name}");
+  });
 }
 `);
   w("GAME.md", `# ${name}: behavior spec
@@ -64,7 +66,7 @@ Original: OWNER/REPO (licence), vendored unmodified in \`originals/${name}\`.
 ## Not covered
 (what the recordings do not cover)
 `);
-  w("ports/web/run.mjs", `// Runner protocol: a case on stdin, { trace, tapeUsed } on stdout.
+  w("ports/web/run.mjs", `// Runner protocol: a case without its recorded trace on stdin, { trace, tapeUsed } on stdout.
 const c = JSON.parse(await new Promise((r) => { let s = ""; process.stdin.on("data", (d) => (s += d)).on("end", () => r(s)); }));
 let used = 0;
 const rng = () => { if (used >= c.tape.length) throw new Error("asked for more random numbers than the original used"); return c.tape[used++]; };
