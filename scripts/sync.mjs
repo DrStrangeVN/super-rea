@@ -357,6 +357,14 @@ function main() {
     for (const k of Object.keys(nextEngines).sort()) {
       sortedEngines[k] = nextEngines[k];
     }
+    const unchanged =
+      !onlyEngine &&
+      Boolean(existingLock.updatedAt) &&
+      JSON.stringify(sortedEngines) === JSON.stringify(existingLock.engines || {});
+    if (unchanged) {
+      console.log(`All engines unchanged; keeping existing ${path.relative(ROOT, lockPath)}.`);
+      return;
+    }
     const lockPayload = {
       schemaVersion: 1,
       updatedAt: new Date().toISOString(),
