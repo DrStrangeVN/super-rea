@@ -129,7 +129,7 @@ fi
 # Install helper CLI wrappers into REAL_HOME/.local/bin
 BIN_DIR="$REAL_HOME/.local/bin"
 mkdir -p "$BIN_DIR"
-rm -f "$BIN_DIR/super-rea-doctor" "$BIN_DIR/super-rea-update" "$BIN_DIR/super-rea-sync"
+rm -f "$BIN_DIR/super-rea-doctor" "$BIN_DIR/super-rea-update" "$BIN_DIR/super-rea-sync" "$BIN_DIR/super-rea-recommend"
 
 cat > "$BIN_DIR/super-rea-doctor" <<EOF
 #!/usr/bin/env bash
@@ -146,13 +146,19 @@ cat > "$BIN_DIR/super-rea-sync" <<EOF
 exec node "$REPO_DIR/scripts/sync.mjs" "\$@"
 EOF
 
-chmod +x "$BIN_DIR/super-rea-doctor" "$BIN_DIR/super-rea-update" "$BIN_DIR/super-rea-sync"
+cat > "$BIN_DIR/super-rea-recommend" <<EOF
+#!/usr/bin/env bash
+exec node "$REPO_DIR/scripts/recommend.mjs" "\$@"
+EOF
+
+chmod +x "$BIN_DIR/super-rea-doctor" "$BIN_DIR/super-rea-update" "$BIN_DIR/super-rea-sync" "$BIN_DIR/super-rea-recommend"
 
 if [ "$HOME" != "$REAL_HOME" ] && [ -d "$HOME/.local/bin" ]; then
   if [ "$(cd "$HOME/.local/bin" && pwd -P)" != "$(cd "$BIN_DIR" && pwd -P)" ]; then
     ln -sfn "$BIN_DIR/super-rea-doctor" "$HOME/.local/bin/super-rea-doctor"
     ln -sfn "$BIN_DIR/super-rea-update" "$HOME/.local/bin/super-rea-update"
     ln -sfn "$BIN_DIR/super-rea-sync" "$HOME/.local/bin/super-rea-sync"
+    ln -sfn "$BIN_DIR/super-rea-recommend" "$HOME/.local/bin/super-rea-recommend"
   fi
 fi
 

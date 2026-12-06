@@ -109,5 +109,7 @@ if [ "$ERRORS" -gt 0 ]; then
   echo "Doctor finished with $ERRORS error(s)."
   exit 1
 fi
+node "$REPO_DIR/scripts/recommend.mjs" --self-test || ERRORS=$((ERRORS + 1))
+if [ "$ERRORS" -gt 0 ]; then exit 1; fi
 echo ""
 echo "Doctor finished cleanly."

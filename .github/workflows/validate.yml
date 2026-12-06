@@ -14,4 +14,6 @@ jobs:
         with:
           node-version: "22"
       - name: Validate super-rea structure and vendored engines
-        run: node scripts/sync.mjs --validate
+        run: |
+          node scripts/sync.mjs --validate
+          node scripts/recommend.mjs --self-test

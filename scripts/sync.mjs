@@ -359,6 +359,7 @@ function main() {
     }
     const lockPayload = {
       schemaVersion: 1,
+      updatedAt: new Date().toISOString(),
       engines: sortedEngines,
     };
     fs.writeFileSync(lockPath, JSON.stringify(lockPayload, null, 2) + "\n", "utf8");

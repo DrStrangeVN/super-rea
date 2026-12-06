@@ -1,0 +1,79 @@
+{
+  "schemaVersion": 1,
+  "playbooks": {
+    "lane-1a-leanrea": {
+      "name": "Lane 1A: Fast CLI Software / Binary / Bundle RE",
+      "file": "engines/leanrea/SKILL.md"
+    },
+    "lane-1b-rea-stateful": {
+      "name": "Lane 1B: Deep Stateful Ghidra / Frida / Capture RE",
+      "file": "engines/rea/SKILL.md"
+    },
+    "lane-2-reanimate": {
+      "name": "Lane 2: UI Motion, Canvas & WebGL Shader Cloning",
+      "file": "engines/reanimate/SKILL.md"
+    },
+    "lane-3-rea-video": {
+      "name": "Lane 3: Video Forensics & Remake Blueprint",
+      "file": "engines/rea-video/SKILL.md"
+    },
+    "lane-4-replica-recon": {
+      "name": "Lane 4: App Clone Recon & Competitor Review Mining",
+      "file": "engines/replica/INDEX.md"
+    },
+    "lane-5-rea-games": {
+      "name": "Lane 5: Deterministic Game Reverse Engineering",
+      "file": "engines/rea-games/skills/rea-games/SKILL.md"
+    }
+  },
+  "archetypes": [
+    {
+      "id": "fast-binary-asar-js-re",
+      "title": "Fast Binary, Mach-O, APK, Electron ASAR & JS Bundle RE",
+      "primaryPlaybook": "lane-1a-leanrea",
+      "keywords": ["leanrea", "binary", "mach-o", "elf", "pe", "asar", "apk", "unminify", "dich nguoc", "reverse engineer", "mo file", "api an", "endpoint api"],
+      "templateRefs": [],
+      "engineRefs": ["engines/leanrea/SKILL.md", "engines/rea/SKILL.md"]
+    },
+    {
+      "id": "deep-stateful-ghidra-frida",
+      "title": "Deep Stateful Ghidra, Frida, IL2CPP & Runtime Capture",
+      "primaryPlaybook": "lane-1b-rea-stateful",
+      "keywords": ["ghidra", "frida", "rizin", "gdb", "il2cpp", "dart aot", "webmcp", "adb capture", "evidence ledger"],
+      "templateRefs": [],
+      "engineRefs": ["engines/rea/SKILL.md", "engines/leanrea/SKILL.md"]
+    },
+    {
+      "id": "ui-motion-webgl-clone",
+      "title": "UI Animation, Three.js / WebGL Shader & Lottie Cloning",
+      "primaryPlaybook": "lane-2-reanimate",
+      "keywords": ["reanimate", "webgl", "three.js", "shader", "lottie", "rive", "animation clone", "easing parity"],
+      "templateRefs": [],
+      "engineRefs": ["engines/reanimate/SKILL.md"]
+    },
+    {
+      "id": "video-forensics-remake",
+      "title": "Video Shot-by-Shot Forensics & Remake Blueprint",
+      "primaryPlaybook": "lane-3-rea-video",
+      "keywords": ["rea-video", "video forensics", "remake video", "shot breakdown", "video.md"],
+      "templateRefs": [],
+      "engineRefs": ["engines/rea-video/SKILL.md"]
+    },
+    {
+      "id": "replica-competitor-review-mining",
+      "title": "Competitor App Recon, Review Mining & Feature-Gap Upgrade",
+      "primaryPlaybook": "lane-4-replica-recon",
+      "keywords": ["replica", "review mining", "app store review", "feature gap", "parity", "clone app", "what users hate", "nang cap", "upgrade", "cai thien app", "doi thu", "competitor", "bo sung tinh nang"],
+      "templateRefs": ["engines/replica/INDEX.md"],
+      "engineRefs": ["engines/replica/replica-entrepreneur/SKILL.md", "engines/replica/replica-recon/SKILL.md", "engines/replica/replica-diff/SKILL.md"]
+    },
+    {
+      "id": "deterministic-game-re",
+      "title": "Deterministic Game Physics, RNG Tape & Porting",
+      "primaryPlaybook": "lane-5-rea-games",
+      "keywords": ["rea-games", "game.md", "game reverse", "physics trace", "rng tape", "godot port", "bevy"],
+      "templateRefs": ["engines/rea-games/docs/game-md.md"],
+      "engineRefs": ["engines/rea-games/skills/rea-games/SKILL.md"]
+    }
+  ]
+}
