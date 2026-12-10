@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-09T15:40:47.419Z",
+  "updatedAt": "2026-12-10T17:25:59.385Z",
   "engines": {
     "leanrea": {
       "type": "git",
@@ -18,7 +18,7 @@
       "license": "MIT",
       "entrySkill": "SKILL.md",
       "package": "rea-agents",
-      "version": "7.0.0",
+      "version": "7.1.0",
       "fileCount": 9
     },
     "rea-games": {
@@ -37,8 +37,8 @@
       "license": "Apache-2.0",
       "entrySkill": "SKILL.md",
       "branch": "main",
-      "sha": "e8aa32263b465a2534843d8d160e069f9b1aa3c7",
-      "commitDate": "2026-12-09T18:23:19+08:00",
+      "sha": "83bb000917382454a67e1985099117a61475923a",
+      "commitDate": "2026-12-10T23:16:10+08:00",
       "fileCount": 15
     },
     "reanimate": {
