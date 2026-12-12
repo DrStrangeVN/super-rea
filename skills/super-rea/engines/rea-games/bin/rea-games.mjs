@@ -3,6 +3,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { spawnSync } from "node:child_process";
 import { listGames, loadGame, caseFiles, verifyGames, summaryLines, packCases, packLine, snapshotCases, removeStaleCases } from "../lib/verify.mjs";
 import { scaffold } from "../lib/scaffold.mjs";
 
@@ -56,7 +57,7 @@ async function main() {
     for (const g of games) try {
       const { dir, meta } = loadGame(root, g);
       const original = meta.original?.repo ? `${meta.original.repo} (${meta.original.license ?? "unknown licence"})` : "unknown";
-      console.log(`${g.padEnd(width)} original: ${original}  ports: ${Object.keys(meta.ports).join(", ")}  cases: ${caseFiles(dir).length}`);
+      console.log(`${g.padEnd(width)} original: ${original}  ports: ${Object.keys(meta.ports).join(", ") || "none"}  cases: ${caseFiles(dir).length}`);
     } catch (e) { hadError = true; console.error(e.message); }
     if (hadError) process.exitCode = 1;
     return;
@@ -93,7 +94,30 @@ async function main() {
       process.exitCode = 1;
       return;
     }
-    const mod = await import(pathToFileURL(path.join(dir, meta.record)).href);
+    const recorderPath = path.join(dir, meta.record);
+    const rel = `games/${g}/${meta.record}`;
+    if (!fs.existsSync(recorderPath)) {
+      console.error(`${rel} does not exist (the "record" entry in games/${g}/game.json)`);
+      process.exitCode = 1;
+      return;
+    }
+    let mod;
+    try {
+      mod = await import(pathToFileURL(recorderPath).href);
+    } catch (e) {
+      const url = pathToFileURL(recorderPath).href;
+      const escapedUrl = url.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      let lineMatch = String(e?.stack || "").match(new RegExp(`${escapedUrl}:(\\d+)`));
+      if (!lineMatch && e instanceof SyntaxError) {
+        const c = spawnSync(process.execPath, ["--check", recorderPath], { encoding: "utf8" });
+        lineMatch = (c.stderr ?? "").split("\n")[0].match(/:(\d+)$/);
+      }
+      const line = lineMatch ? `:${lineMatch[1]}` : "";
+      const detail = e?.name && e?.message ? `${e.name}: ${e.message}` : (e?.message ?? String(e));
+      console.error(`${rel}${line}: ${detail}`);
+      process.exitCode = 1;
+      return;
+    }
     if (typeof mod.record !== "function") {
       console.error(`games/${g}/${meta.record} does not export a record() function`);
       process.exitCode = 1;
@@ -102,7 +126,12 @@ async function main() {
     const before = snapshotCases(dir);
     const result = await mod.record();
     const dropped = removeStaleCases(dir, before); // packed copies, and cases it no longer writes, would go stale
-    console.log(`recorded ${g}:`, result);
+    if (result === undefined) {
+      const count = caseFiles(dir).length;
+      console.log(`recorded ${g}: ${count} ${count === 1 ? "case" : "cases"}`);
+    } else {
+      console.log(`recorded ${g}:`, result);
+    }
     if (dropped.length) console.log(`removed cases the recorder no longer writes: ${dropped.join(", ")}`);
     return;
   }
@@ -149,7 +178,7 @@ async function main() {
     const game = positional[0] || "all";
     if (portMissing) {
       const known = game !== "all" && listGames(root).includes(game) ? loadGame(root, game).meta.ports : null;
-      console.error(`--port needs a value${known ? ` (${game} has: ${Object.keys(known).join(", ")})` : ""}`);
+      console.error(`--port needs a value${known ? ` (${game} has: ${Object.keys(known).join(", ") || "none"})` : ""}`);
       process.exitCode = 2;
       return;
     }

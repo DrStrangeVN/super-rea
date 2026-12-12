@@ -2,8 +2,26 @@
 import fs from "node:fs";
 import path from "node:path";
 
+export const GAME_NAME_RE = /^[a-z0-9][a-z0-9-]*$/;
+export const PLACEHOLDER_REPO = "OWNER/REPO";
+export const PLACEHOLDER_LICENSE = "SPDX-ID";
+
+export function isValidGameName(name) {
+  return GAME_NAME_RE.test(name) && name !== "all";
+}
+
+// A name that passes, made from one that does not: lowercase, every run of other characters one dash, no dash at
+// either end. Null when nothing usable is left or the result would be the reserved "all".
+export function suggestGameName(name) {
+  const s = String(name).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+  return isValidGameName(s) ? s : null;
+}
+
 export function scaffold(root, name) {
-  if (!/^[a-z0-9][a-z0-9-]*$/.test(name)) throw new Error("game names are lowercase letters, digits and dashes");
+  if (!GAME_NAME_RE.test(name)) {
+    const suggestion = suggestGameName(name);
+    throw new Error(`${JSON.stringify(name)} is not a game name: use lowercase letters, digits and dashes${suggestion ? `, such as ${suggestion}` : ""}`);
+  }
   if (name === "all") throw new Error('"all" is reserved: verify and pack read it as every game, so a game of that name could not be reached');
   const dir = path.join(root, "games", name);
   if (fs.existsSync(dir)) throw new Error(`games/${name} already exists`);
@@ -13,7 +31,7 @@ export function scaffold(root, name) {
   const w = (f, s) => fs.writeFileSync(path.join(dir, f), s);
   w("game.json", JSON.stringify({
     name, title: name,
-    original: { repo: "OWNER/REPO", license: "SPDX-ID", path: `originals/${name}` },
+    original: { repo: PLACEHOLDER_REPO, license: PLACEHOLDER_LICENSE, path: `originals/${name}` },
     record: "record.mjs",
     ports: { web: { cmd: ["node", "ports/web/run.mjs"], play: "ports/web/index.html" } },
   }, null, 2) + "\n");
@@ -68,7 +86,7 @@ Original: OWNER/REPO (licence), vendored unmodified in \`originals/${name}\`.
 (what the recordings do not cover)
 `);
   w("ports/web/run.mjs", `// Runner protocol: a case without its recorded trace on stdin, { trace, tapeUsed } on stdout.
-const c = JSON.parse(await new Promise((r) => { let s = ""; process.stdin.on("data", (d) => (s += d)).on("end", () => r(s)); }));
+const c = JSON.parse(Buffer.concat(await Array.fromAsync(process.stdin)).toString("utf8"));
 let used = 0;
 const rng = () => { if (used >= c.tape.length) throw new Error("asked for more random numbers than the original used"); return c.tape[used++]; };
 const trace = []; // TODO: step your port through c.inputs and push one state per step

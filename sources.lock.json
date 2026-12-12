@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-12T01:40:15.340Z",
+  "updatedAt": "2026-12-12T17:29:23.709Z",
   "engines": {
     "leanrea": {
       "type": "git",
@@ -27,8 +27,8 @@
       "license": "MIT",
       "entrySkill": "skills/rea-games/SKILL.md",
       "branch": "main",
-      "sha": "453791ecca797b0ccba82e2e3e4e6fe56682e84b",
-      "commitDate": "2026-12-11T23:24:29+03:00",
+      "sha": "e4ae2ef5576996ab5a6ab00a619cc8ceddcae34e",
+      "commitDate": "2026-12-12T20:10:01+03:00",
       "fileCount": 11
     },
     "rea-video": {

@@ -4,11 +4,17 @@ import path from "node:path";
 import zlib from "node:zlib";
 import { spawnSync } from "node:child_process";
 import { firstDiff } from "./compare.mjs";
+import { isValidGameName } from "./scaffold.mjs";
 
 export function loadGame(root, name) {
   const dir = path.join(root, "games", name);
   const gameJson = path.join(dir, "game.json");
-  if (!fs.existsSync(gameJson)) throw new Error(`no game "${name}" (games: ${listGames(root).join(", ")}). Create one with: rea-games new ${name}`);
+  if (!fs.existsSync(gameJson)) {
+    const hint = isValidGameName(name)
+      ? `Create one with: rea-games new ${name}`
+      : "Game names are lowercase letters, digits and dashes.";
+    throw new Error(`no game "${name}" (games: ${listGames(root).join(", ")}). ${hint}`);
+  }
   const raw = fs.readFileSync(gameJson, "utf8");
   const rel = path.relative(root, gameJson).split(path.sep).join("/");
   let meta;
@@ -128,6 +134,7 @@ function portOutputProblem(out) {
 function caseProblem(c) {
   if (!c || typeof c !== "object" || Array.isArray(c)) return 'it is not an object with "inputs", "tape" and "trace"';
   for (const key of ["inputs", "tape", "trace"]) if (!Array.isArray(c[key])) return `no "${key}" array`;
+  if (c.trace.length === 0) return '"trace" is empty; it starts with the state before the first input';
   return null;
 }
 
@@ -139,18 +146,31 @@ function errorLine(lines, i) {
 // `timeout` (ms) and `maxBuffer` (bytes) bound one run of the port on one case.
 export function verifyPort(root, name, portName, log = console.log, { timeout = 120000, maxBuffer = 1 << 29 } = {}) {
   const { dir, meta } = loadGame(root, name);
-  const port = meta.ports[portName];
-  if (!port) throw new Error(`${name} has no port "${portName}" (has: ${Object.keys(meta.ports).join(", ")})`);
+  const hasPort = Object.hasOwn(meta.ports, portName);
+  const port = hasPort ? meta.ports[portName] : undefined;
+  if (!hasPort) throw new Error(`${name} has no port "${portName}" (has: ${Object.keys(meta.ports).join(", ") || "none"})`);
   const rel = path.relative(root, path.join(dir, "game.json")).split(path.sep).join("/");
+  if (!port || typeof port !== "object" || Array.isArray(port)) {
+    const kind = port === null ? "null" : Array.isArray(port) ? "an array" : typeof port;
+    throw new Error(`the ${portName} port in ${rel} is ${kind}, not an object such as { "cmd": ["node", "ports/web/run.mjs"] }`);
+  }
   if (!Array.isArray(port.cmd) || port.cmd.length === 0) {
     throw new Error(`the ${portName} port in ${rel} has no "cmd" (the command verify runs, a non-empty array such as ["node", "ports/web/run.mjs"])`);
   }
   if (!port.cmd.every((a) => typeof a === "string")) {
     throw new Error(`the ${portName} port in ${rel} has a "cmd" that is not a non-empty array of strings, such as ["node", "ports/web/run.mjs"]`);
   }
+  if (port.cmd[0] === "") {
+    throw new Error(`the ${portName} port in ${rel} has a "cmd" whose program (the first entry) is empty`);
+  }
   if (port.build !== undefined && (!Array.isArray(port.build) || port.build.length === 0 || !port.build.every((a) => typeof a === "string"))) {
     throw new Error(`the ${portName} port in ${rel} has a "build" that is not a non-empty array of strings, such as ["cargo", "build", "--release"]`);
   }
+  if (port.build && port.build[0] === "") {
+    throw new Error(`the ${portName} port in ${rel} has a "build" whose program (the first entry) is empty`);
+  }
+  const cases = loadCases(dir);
+  if (cases.length === 0) throw new Error(`no recorded cases in games/${name}/cases; run: rea-games record ${name}`);
   if (port.build) {
     const b = spawnSync(port.build[0], port.build.slice(1), { cwd: dir, stdio: ["ignore", "inherit", "inherit"] });
     if (b.error?.code === "ENOENT") {
@@ -161,10 +181,11 @@ export function verifyPort(root, name, portName, log = console.log, { timeout = 
     if (b.error?.code === "EACCES") {
       throw new Error(`build of ${name}/${portName} failed: ${port.build[0]} cannot be run (not an executable file)`);
     }
-    if (b.status !== 0) throw new Error(`build of ${name}/${portName} failed`);
+    if (b.status !== 0) {
+      const detail = b.signal ? `${port.build[0]} was killed by ${b.signal}` : `${port.build[0]} exited ${b.status}`;
+      throw new Error(`build of ${name}/${portName} failed: ${detail}`);
+    }
   }
-  const cases = loadCases(dir);
-  if (cases.length === 0) throw new Error(`no recorded cases in games/${name}/cases; run: rea-games record ${name}`);
   let passed = 0, inputs = 0, frames = 0;
   const failures = [];
   for (const { file, raw, readError } of cases) {
@@ -260,7 +281,7 @@ export function verifyGames(root, names, portName, log = console.log, { skipMiss
       results.push({ name: g, port: null, cases: 0, passed: 0, inputs: 0, frames: 0, failures: [], error: e.message });
       continue;
     }
-    if (portName && skipMissing && !meta.ports[portName]) {
+    if (portName && skipMissing && !Object.hasOwn(meta.ports, portName)) {
       log(`${g} / ${portName}\n  => skipped, no ${portName} port`);
       results.push({ name: g, port: portName, cases: 0, passed: 0, inputs: 0, frames: 0, failures: [], skipped: true });
       continue;

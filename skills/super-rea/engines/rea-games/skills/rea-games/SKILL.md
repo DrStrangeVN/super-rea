@@ -34,7 +34,7 @@ port, verify, fix, repeat. Never call a port done until `rea-games verify` says 
 4. **Write `GAME.md`** from the recording, following the format in [`docs/game-md.md`](../../docs/game-md.md): constants, the order of operations inside one step, formulas, quirks
    (including bugs the original has: keep them, the port must match), and what is **not** modelled and why that
    cannot change the trace.
-5. **Write the port** as pure logic: no DOM, no clock, an injected `rng`. A runner reads a case on stdin and prints
+5. **Write the port** as pure logic: no DOM, no clock, an injected `rng`. A runner reads a case without `trace` on stdin and prints
    `{trace, tapeUsed}`. Do not translate the original line by line; write from `GAME.md`, then check.
 6. **Verify**: `rea-games verify <game> --port <name>`. The first difference is printed with its path
    (`trace[412].tRex.yPos: 46 != 45.5`). Fix the port, not the case. Use the number, not a guess.
