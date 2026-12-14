@@ -177,11 +177,22 @@ async function main() {
     }
     const game = positional[0] || "all";
     if (portMissing) {
-      let known = null;
-      if (game !== "all" && listGames(root).includes(game)) {
-        try { known = loadGame(root, game).meta.ports; } catch {}
+      let detail = "";
+      if (game === "all") {
+        const allPorts = new Set();
+        for (const g of listGames(root)) {
+          try {
+            for (const p of Object.keys(loadGame(root, g).meta.ports)) allPorts.add(p);
+          } catch {}
+        }
+        if (allPorts.size > 0) detail = ` (ports: ${[...allPorts].sort().join(", ")})`;
+      } else if (listGames(root).includes(game)) {
+        try {
+          const known = loadGame(root, game).meta.ports;
+          detail = ` (${game} has: ${Object.keys(known).join(", ") || "none"})`;
+        } catch {}
       }
-      console.error(`--port needs a value${known ? ` (${game} has: ${Object.keys(known).join(", ") || "none"})` : ""}`);
+      console.error(`--port needs a value${detail}`);
       process.exitCode = 2;
       return;
     }

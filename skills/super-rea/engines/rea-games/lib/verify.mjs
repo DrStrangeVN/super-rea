@@ -4,16 +4,20 @@ import path from "node:path";
 import zlib from "node:zlib";
 import { spawnSync } from "node:child_process";
 import { firstDiff } from "./compare.mjs";
-import { isValidGameName } from "./scaffold.mjs";
+import { isValidGameName, suggestGameName } from "./scaffold.mjs";
 
 export function loadGame(root, name) {
   const dir = path.join(root, "games", name);
   const gameJson = path.join(dir, "game.json");
   if (!fs.existsSync(gameJson)) {
+    const games = listGames(root);
+    const suggestion = suggestGameName(name);
     const hint = isValidGameName(name)
       ? `Create one with: rea-games new ${name}`
-      : "Game names are lowercase letters, digits and dashes.";
-    throw new Error(`no game "${name}" (games: ${listGames(root).join(", ")}). ${hint}`);
+      : suggestion && games.includes(suggestion)
+        ? `Did you mean ${suggestion}?`
+        : "Game names are lowercase letters, digits and dashes.";
+    throw new Error(`no game "${name}" (games: ${games.join(", ")}). ${hint}`);
   }
   const raw = fs.readFileSync(gameJson, "utf8");
   const rel = path.relative(root, gameJson).split(path.sep).join("/");
@@ -129,7 +133,8 @@ function outputSnippet(stdout) {
 function portOutputProblem(out) {
   if (!out || typeof out !== "object" || Array.isArray(out)) return 'port output is not an object with "trace" and "tapeUsed"';
   if (!Array.isArray(out.trace)) return 'port output has no "trace" array';
-  if (!Number.isInteger(out.tapeUsed) || out.tapeUsed < 0) return 'port output has no "tapeUsed" number';
+  if (typeof out.tapeUsed !== "number" || Number.isNaN(out.tapeUsed)) return 'port output has no "tapeUsed" number';
+  if (!Number.isInteger(out.tapeUsed) || out.tapeUsed < 0) return `port output has "tapeUsed": ${out.tapeUsed}, not a whole number of 0 or more`;
   return null;
 }
 
