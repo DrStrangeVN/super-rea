@@ -218,5 +218,5 @@ async function main() {
 // A failed record can leave a browser or a server open, so a failure still ends the process, once what was printed is written.
 main().catch((e) => {
   process.exitCode = 1;
-  process.stdout.write("", () => process.stderr.write(`${e.message}\n`, () => process.exit()));
+  process.stdout.write("", () => process.stderr.write(`${e?.message ?? String(e)}\n`, () => process.exit()));
 });
