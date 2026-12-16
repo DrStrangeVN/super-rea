@@ -6,6 +6,20 @@
 import fs from "node:fs";
 import path from "node:path";
 
+// The cases a recorder was asked for: all of them without `only`, else those named. A name that is no case (a typo such as
+// `win-tinny`) throws, with code ENOCASE, before anything is recorded, instead of recording nothing and looking like a run
+// that worked.
+export function pickCases(all, only) {
+  if (!only) return all;
+  const unknown = only.filter((n) => !all.some((c) => c.name === n));
+  if (unknown.length) {
+    const err = new Error(`no case ${unknown.map((n) => JSON.stringify(n)).join(", ")} (cases: ${all.map((c) => c.name).join(", ")})`);
+    err.code = "ENOCASE";
+    throw err;
+  }
+  return all.filter((c) => only.includes(c.name));
+}
+
 const isCase = (f) => !f.startsWith(".") && (f.endsWith(".json") || f.endsWith(".json.gz"));
 const present = (p) => { try { fs.lstatSync(p); return true; } catch { return false; } };
 
@@ -47,7 +61,15 @@ function swap(casesDir, stage, staged, partial) {
   } catch (e) {
     restore(casesDir, stage);
     const kept = path.join(casesDir, path.basename(stage).replace(".record-", ".kept-"));
-    fs.renameSync(stage, kept);
+    try {
+      fs.renameSync(stage, kept);
+    } catch (renameError) {
+      throw new Error(
+        `${e.message} (the old cases are back in place; the new recording is still in ${stage}; ` +
+        `move it out before the next record, which may delete it; rename failed: ${renameError.message})`,
+        { cause: e },
+      );
+    }
     throw new Error(`${e.message} (the old cases are back in place; the new recording is kept in ${kept})`, { cause: e });
   }
 }
