@@ -181,7 +181,7 @@ export function verifyPort(root, name, portName, log = console.log, { timeout = 
   if (port.build) {
     const b = spawnSync(port.build[0], port.build.slice(1), { cwd: dir, stdio: ["ignore", "inherit", "inherit"] });
     if (b.error?.code === "ENOENT") {
-      const hints = { cargo: " (install Rust from https://rustup.rs)", dotnet: " (install the .NET 10 SDK from https://dot.net)" };
+      const hints = { cargo: " (install Rust from https://rustup.rs)", dotnet: " (install the .NET 11 SDK from https://dot.net)" };
       const hint = hints[port.build[0]] ?? "";
       throw new Error(`build of ${name}/${portName} failed: ${port.build[0]} not found${hint}`);
     }

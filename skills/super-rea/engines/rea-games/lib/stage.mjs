@@ -6,14 +6,14 @@
 import fs from "node:fs";
 import path from "node:path";
 
-// The cases a recorder was asked for: all of them without `only`, else those named. A name that is no case (a typo such as
-// `win-tinny`) throws, with code ENOCASE, before anything is recorded, instead of recording nothing and looking like a run
-// that worked.
+// Without `only`, record every case. An explicit empty list or an unknown case name throws ENOCASE
+// before anything is recorded, instead of looking like a run that worked.
 export function pickCases(all, only) {
   if (!only) return all;
   const unknown = only.filter((n) => !all.some((c) => c.name === n));
-  if (unknown.length) {
-    const err = new Error(`no case ${unknown.map((n) => JSON.stringify(n)).join(", ")} (cases: ${all.map((c) => c.name).join(", ")})`);
+  if (only.length === 0 || unknown.length) {
+    const why = only.length === 0 ? "no cases requested" : `no case ${unknown.map((n) => JSON.stringify(n)).join(", ")}`;
+    const err = new Error(`${why} (cases: ${all.map((c) => c.name).join(", ")})`);
     err.code = "ENOCASE";
     throw err;
   }
@@ -43,7 +43,15 @@ export async function stageCases(casesDir, fill, { partial = false } = {}) {
     throw e;
   }
   if (staged.length) swap(casesDir, stage, staged, partial);
-  fs.rmSync(stage, { recursive: true, force: true });
+  try {
+    fs.rmSync(stage, { recursive: true, force: true });
+  } catch (e) {
+    if (!staged.length) throw e;
+    throw new Error(
+      `${e.message} (the new cases are in place; the stage is left at ${stage}; the next record removes it)`,
+      { cause: e },
+    );
+  }
   return result;
 }
 
@@ -59,7 +67,15 @@ function swap(casesDir, stage, staged, partial) {
     for (const f of staged) fs.renameSync(path.join(stage, f), path.join(casesDir, f));
     fs.renameSync(path.join(stage, ".commit"), path.join(stage, ".done"));
   } catch (e) {
-    restore(casesDir, stage);
+    try {
+      restore(casesDir, stage);
+    } catch (restoreError) {
+      throw new Error(
+        `${e.message}; the old cases could not all be put back; ` +
+        `recovery stage left at ${stage}; restore failed: ${restoreError.message}`,
+        { cause: e },
+      );
+    }
     const kept = path.join(casesDir, path.basename(stage).replace(".record-", ".kept-"));
     try {
       fs.renameSync(stage, kept);
@@ -100,7 +116,17 @@ export function sweepStages(casesDir) {
     if (!Number.isInteger(pid) || pid <= 0) pid = NaN;
     if (running(pid)) continue;
     if (Number.isNaN(pid) && Date.now() - st.mtimeMs < 60000) continue;
-    if (present(path.join(stage, ".commit"))) restore(casesDir, stage);
+    if (present(path.join(stage, ".commit"))) {
+      try {
+        restore(casesDir, stage);
+      } catch (e) {
+        throw new Error(
+          `${e.message}; an earlier recording could not be undone; its stage is left at ${stage}, ` +
+          `and old cases not yet put back are in ${path.join(stage, ".old")}; the next record tries again`,
+          { cause: e },
+        );
+      }
+    }
     fs.rmSync(stage, { recursive: true, force: true });
   }
 }
