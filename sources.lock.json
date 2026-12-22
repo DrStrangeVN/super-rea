@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-22T01:41:05.570Z",
+  "updatedAt": "2026-12-22T09:39:47.731Z",
   "engines": {
     "leanrea": {
       "type": "git",
@@ -37,8 +37,8 @@
       "license": "Apache-2.0",
       "entrySkill": "SKILL.md",
       "branch": "main",
-      "sha": "951275620a906f2aa16bd071af1c50aecc89be0d",
-      "commitDate": "2026-12-18T18:03:35-08:00",
+      "sha": "80deb2b46c09242aa3bf20fcd2ba65beb84c0345",
+      "commitDate": "2026-12-21T19:59:38-08:00",
       "fileCount": 15
     },
     "reanimate": {
