@@ -10,6 +10,8 @@ port, verify, fix, repeat. Never call a port done until `rea-games verify` says 
 
 ## Before you start
 
+In a source checkout, run `npm ci` to compile the TypeScript modules and `npm run build` after editing them. Skip this step for the published npm package.
+
 1. Find out **what the original is and what licence it has**. A clean-room rebuild of behavior is fine; copying
    its art, music, names, or code is not, unless the licence allows it. Open source or permissive originals are
    the ones to start with (see `games/*/game.json` for the games that ship). If the licence is unclear, say so and

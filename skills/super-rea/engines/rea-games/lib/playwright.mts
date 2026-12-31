@@ -6,14 +6,14 @@ import { createRequire } from "node:module";
 import path from "node:path";
 
 // $PLAYWRIGHT_PATH as an absolute path; a relative one is taken from the working directory.
-function envPlace(env) {
+function envPlace(env: NodeJS.ProcessEnv) {
   const envPath = env.PLAYWRIGHT_PATH;
   return envPath && !path.isAbsolute(envPath) ? path.resolve(envPath) : envPath;
 }
 
 // Where to look, in order: a normal `require("playwright")`, then $PLAYWRIGHT_PATH, then two shared installs.
 export function playwrightPlaces(env = process.env) {
-  return ["playwright", envPlace(env), "/opt/node22/lib/node_modules/playwright", "/opt/node-tools/node_modules/playwright"].filter(Boolean);
+  return ["playwright", envPlace(env), "/opt/node22/lib/node_modules/playwright", "/opt/node-tools/node_modules/playwright"].filter((p): p is string => !!p);
 }
 
 export function loadPlaywright(places = playwrightPlaces(), env = process.env) {
@@ -21,7 +21,7 @@ export function loadPlaywright(places = playwrightPlaces(), env = process.env) {
   let broken = null;
   for (const p of places) {
     try { return require(p); }
-    catch (e) { if (!broken && !(e.code === "MODULE_NOT_FOUND" && e.message.includes(`'${p}'`))) broken = { p, e }; }
+    catch (error) { const e = error as NodeJS.ErrnoException; if (!broken && !(e.code === "MODULE_NOT_FOUND" && e.message.includes(`'${p}'`))) broken = { p, e }; }
   }
   if (broken) throw new Error(`playwright at ${broken.p} was found but did not load: ${broken.e.message.split("\n")[0]}`, { cause: broken.e });
   // A PLAYWRIGHT_PATH that was searched and missed is named, rather than asked for again.

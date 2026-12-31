@@ -6,19 +6,19 @@ export const GAME_NAME_RE = /^[a-z0-9][a-z0-9-]*$/;
 export const PLACEHOLDER_REPO = "OWNER/REPO";
 export const PLACEHOLDER_LICENSE = "SPDX-ID";
 
-export function isValidGameName(name) {
+export function isValidGameName(name: unknown) {
   return typeof name === "string" && GAME_NAME_RE.test(name) && name !== "all";
 }
 
 // A name that passes, made from one that does not: lowercase, every run of other characters one dash, no dash at
 // either end. Null when nothing usable is left or the result would be the reserved "all".
-export function suggestGameName(name) {
+export function suggestGameName(name: unknown) {
   if (typeof name !== "string") return null;
   const s = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
   return isValidGameName(s) ? s : null;
 }
 
-export function scaffold(root, name) {
+export function scaffold(root: string, name: unknown) {
   if (typeof name !== "string" || !GAME_NAME_RE.test(name)) {
     const suggestion = suggestGameName(name);
     throw new Error(`${JSON.stringify(name)} is not a game name: use lowercase letters, digits and dashes${suggestion ? `, such as ${suggestion}` : ""}`);
@@ -29,7 +29,7 @@ export function scaffold(root, name) {
   fs.mkdirSync(path.join(dir, "cases"), { recursive: true });
   fs.mkdirSync(path.join(dir, "ports/web"), { recursive: true });
   fs.copyFileSync(new URL("../docs/assets/logo.png", import.meta.url), path.join(dir, "ports/web/favicon.png"));
-  const w = (f, s) => fs.writeFileSync(path.join(dir, f), s);
+  const w = (f: string, s: string) => fs.writeFileSync(path.join(dir, f), s);
   w("game.json", JSON.stringify({
     name, title: name,
     original: { repo: PLACEHOLDER_REPO, license: PLACEHOLDER_LICENSE, path: `originals/${name}` },

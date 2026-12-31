@@ -6,7 +6,25 @@ import { spawnSync } from "node:child_process";
 import { firstDiff } from "./compare.mjs";
 import { isValidGameName, suggestGameName } from "./scaffold.mjs";
 
-export function loadGame(root, name) {
+type Log = (message: string) => void;
+interface Limits { timeout?: number; maxBuffer?: number }
+interface RunResult {
+  name: string;
+  port: string | null;
+  cases: number;
+  passed: number;
+  inputs: number;
+  frames: number;
+  failures: {file: string; problem: string}[];
+  error?: string;
+  skipped?: boolean;
+}
+interface Game {
+  original?: {path?: string; repo: string; license?: string};
+  record?: string;
+  ports: Record<string, {cmd: string[]; build?: string[]; play?: string}>;
+}
+export function loadGame(root: string, name: string): {dir: string; meta: Game} {
   const dir = path.join(root, "games", name);
   const gameJson = path.join(dir, "game.json");
   if (!fs.existsSync(gameJson)) {
@@ -25,24 +43,24 @@ export function loadGame(root, name) {
   try {
     meta = JSON.parse(raw);
   } catch (e) {
-    throw new Error(`${rel} is not valid JSON: ${e.message}`);
+    throw new Error(`${rel} is not valid JSON: ${(e as Error).message}`);
   }
   if (typeof meta?.ports !== "object" || meta.ports === null || Array.isArray(meta.ports)) throw new Error(`${rel} has no "ports" object`);
   return { dir, meta };
 }
 
-export function listGames(root) {
+export function listGames(root: string) {
   return fs.readdirSync(path.join(root, "games")).filter((n) => fs.existsSync(path.join(root, "games", n, "game.json"))).sort();
 }
 
-const isCaseFile = (f) => !f.startsWith(".") && (f.endsWith(".json") || f.endsWith(".json.gz"));
+const isCaseFile = (f: string) => !f.startsWith(".") && (f.endsWith(".json") || f.endsWith(".json.gz"));
 
-function twoCopies(dir, f) {
+function twoCopies(dir: string, f: string) {
   const name = path.basename(dir);
   return `games/${name}/cases holds ${f} twice (${f} and ${f}.gz); delete the stale copy ("rea-games pack ${name}" does it when they are identical) or run: rea-games record ${name}`;
 }
 
-function assertNoPendingSwap(dir) {
+function assertNoPendingSwap(dir: string) {
   const cd = path.join(dir, "cases");
   for (const f of fs.readdirSync(cd)) {
     if (f.startsWith(".record-") && fs.existsSync(path.join(cd, f, ".commit"))) {
@@ -55,7 +73,7 @@ function assertNoPendingSwap(dir) {
 // The case files of a game, sorted: .json, or .json.gz once packed (`rea-games pack`) to keep the repository small.
 // Names that start with a dot (a recorder's `.record-*` staging folder) are not cases. A case that is stored both
 // ways is an interrupted record or pack, and which copy is current is not known, so that is an error.
-export function caseFiles(dir) {
+export function caseFiles(dir: string) {
   const cd = path.join(dir, "cases");
   if (!fs.existsSync(cd)) return [];
   assertNoPendingSwap(dir);
@@ -66,7 +84,7 @@ export function caseFiles(dir) {
 }
 
 // What each case file in the folder looks like now, to tell after a record which ones it did not write.
-export function snapshotCases(dir) {
+export function snapshotCases(dir: string) {
   const cd = path.join(dir, "cases");
   const files = fs.existsSync(cd) ? fs.readdirSync(cd).filter(isCaseFile) : [];
   return new Map(files.map((f) => {
@@ -78,7 +96,7 @@ export function snapshotCases(dir) {
 // Removes the case files that are still as `before` saw them: the recorder did not write them, so they belong to an
 // earlier recording (packed copies, cases it no longer records). Returns the names of the cases that have no file
 // left, that is, the ones the recorder dropped.
-export function removeStaleCases(dir, before) {
+export function removeStaleCases(dir: string, before: Map<string, string>) {
   const cd = path.join(dir, "cases");
   const after = snapshotCases(dir);
   const removed = [...before].filter(([f, signature]) => after.get(f) === signature).map(([f]) => f);
@@ -88,7 +106,7 @@ export function removeStaleCases(dir, before) {
   return [...new Set(dropped)].sort();
 }
 
-export function loadCases(dir) {
+export function loadCases(dir: string) {
   const cd = path.join(dir, "cases");
   return caseFiles(dir).map((f) => {
     try {
@@ -96,7 +114,7 @@ export function loadCases(dir) {
       return { file: f.replace(/\.gz$/, ""), raw: (f.endsWith(".gz") ? zlib.gunzipSync(buf) : buf).toString("utf8") };
     } catch (e) {
       // a case that cannot be read is reported by its file name, not by failing the whole port
-      return { file: f, readError: e.message };
+      return { file: f, readError: (e as Error).message };
     }
   });
 }
@@ -110,7 +128,7 @@ export function loadCases(dir) {
 // [ERR_ASSERTION]: ...`) is looked for going up from the message line, never past an earlier stack;
 // without one it is the message line. Otherwise (a Rust panic, text printed after a logged error) it
 // is the last two lines, so an error logged earlier never hides the one that ended the port.
-export function crashReason(stderr) {
+export function crashReason(stderr: string) {
   const rustHint = /^note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\r?$/;
   const lines = (stderr || "").replace(/\u001b\[[0-9;]*m/g, "").split("\n")
     .filter((l) => l.trim() && !/^Node\.js v\d/.test(l) && !rustHint.test(l));
@@ -124,13 +142,13 @@ export function crashReason(stderr) {
 const OUTPUT_SNIPPET_CHARS = 80;
 
 // What the port printed, on one line: the first non-blank line, cut to OUTPUT_SNIPPET_CHARS.
-function outputSnippet(stdout) {
+function outputSnippet(stdout: string) {
   const first = stdout.split("\n").map((l) => l.trim()).find(Boolean);
   if (first === undefined) return "(no output)";
   return JSON.stringify(first.length > OUTPUT_SNIPPET_CHARS ? `${first.slice(0, OUTPUT_SNIPPET_CHARS)}...` : first);
 }
 
-function portOutputProblem(out) {
+function portOutputProblem(out: {trace?: unknown; tapeUsed?: unknown}) {
   if (!out || typeof out !== "object" || Array.isArray(out)) return 'port output is not an object with "trace" and "tapeUsed"';
   if (!Array.isArray(out.trace)) return 'port output has no "trace" array';
   if (typeof out.tapeUsed !== "number" || Number.isNaN(out.tapeUsed)) return 'port output has no "tapeUsed" number';
@@ -138,20 +156,20 @@ function portOutputProblem(out) {
   return null;
 }
 
-function caseProblem(c) {
+function caseProblem(c: Record<string, unknown>) {
   if (!c || typeof c !== "object" || Array.isArray(c)) return 'it is not an object with "inputs", "tape" and "trace"';
   for (const key of ["inputs", "tape", "trace"]) if (!Array.isArray(c[key])) return `no "${key}" array`;
-  if (c.trace.length === 0) return '"trace" is empty; it starts with the state before the first input';
+  if (Array.isArray(c.trace) && c.trace.length === 0) return '"trace" is empty; it starts with the state before the first input';
   return null;
 }
 
-function errorLine(lines, i) {
+function errorLine(lines: string[], i: number) {
   for (let j = i; j >= 0 && !/^\s+at /.test(lines[j]); j--) if (/^\w*Error( \[\w+\])?:/.test(lines[j])) return lines[j];
   return lines[i];
 }
 
 // `timeout` (ms) and `maxBuffer` (bytes) bound one run of the port on one case.
-export function verifyPort(root, name, portName, log = console.log, { timeout = 120000, maxBuffer = 1 << 29 } = {}) {
+export function verifyPort(root: string, name: string, portName: string, log: Log = console.log, { timeout = 120000, maxBuffer = 1 << 29 }: Limits = {}): RunResult {
   const { dir, meta } = loadGame(root, name);
   const hasPort = Object.hasOwn(meta.ports, portName);
   const port = hasPort ? meta.ports[portName] : undefined;
@@ -180,12 +198,12 @@ export function verifyPort(root, name, portName, log = console.log, { timeout = 
   if (cases.length === 0) throw new Error(`no recorded cases in games/${name}/cases; run: rea-games record ${name}`);
   if (port.build) {
     const b = spawnSync(port.build[0], port.build.slice(1), { cwd: dir, stdio: ["ignore", "inherit", "inherit"] });
-    if (b.error?.code === "ENOENT") {
-      const hints = { cargo: " (install Rust from https://rustup.rs)", dotnet: " (install the .NET 11 SDK from https://dot.net)" };
+    if ((b.error as NodeJS.ErrnoException | undefined)?.code === "ENOENT") {
+      const hints: Record<string, string> = { cargo: " (install Rust from https://rustup.rs)", dotnet: " (install the .NET 11 SDK from https://dot.net)" };
       const hint = hints[port.build[0]] ?? "";
       throw new Error(`build of ${name}/${portName} failed: ${port.build[0]} not found${hint}`);
     }
-    if (b.error?.code === "EACCES") {
+    if ((b.error as NodeJS.ErrnoException | undefined)?.code === "EACCES") {
       throw new Error(`build of ${name}/${portName} failed: ${port.build[0]} cannot be run (not an executable file)`);
     }
     if (b.status !== 0) {
@@ -194,9 +212,9 @@ export function verifyPort(root, name, portName, log = console.log, { timeout = 
     }
   }
   let passed = 0, inputs = 0, frames = 0;
-  const failures = [];
+  const failures: RunResult["failures"] = [];
   for (const { file, raw, readError } of cases) {
-    if (readError) {
+    if (raw === undefined) {
       const problem = `cannot read the case (${readError})`;
       failures.push({ file, problem });
       log(`  FAIL ${file}: ${problem}`);
@@ -207,7 +225,7 @@ export function verifyPort(root, name, portName, log = console.log, { timeout = 
       c = JSON.parse(raw);
       caseError = caseProblem(c);
     } catch (e) {
-      caseError = e.message;
+      caseError = (e as Error).message;
     }
     if (caseError) {
       const problem = `cannot read the case (${caseError})`;
@@ -225,15 +243,17 @@ export function verifyPort(root, name, portName, log = console.log, { timeout = 
     const exe = port.cmd[0] === "godot" && godot ? (godot.includes("/") || godot.includes(path.sep) ? path.resolve(godot) : godot) : port.cmd[0];
     // A hung port fails the case, not the run: it is killed (SIGTERM can be ignored), with the helpers it started,
     // which is why it runs in a process group of its own.
-    const r = spawnSync(exe, port.cmd.slice(1), { cwd: dir, input: portInput, maxBuffer, encoding: "utf8", timeout, killSignal: "SIGKILL", detached: process.platform !== "win32" });
-    if (r.pid && (r.error?.code === "ETIMEDOUT" || r.error?.code === "ENOBUFS") && process.platform !== "win32") {
+    const options: import("node:child_process").SpawnSyncOptionsWithStringEncoding & { detached: boolean } = { cwd: dir, input: portInput, maxBuffer, encoding: "utf8", timeout, killSignal: "SIGKILL", detached: process.platform !== "win32" };
+    const r = spawnSync(exe, port.cmd.slice(1), options);
+    const code = (r.error as NodeJS.ErrnoException | undefined)?.code;
+    if (r.pid && (code === "ETIMEDOUT" || code === "ENOBUFS") && process.platform !== "win32") {
       try { process.kill(-r.pid, "SIGKILL"); } catch { /* nothing of the group is left */ }
     }
     let problem = null;
-    if (r.error?.code === "ENOENT") problem = `${exe} not found${port.cmd[0] === "godot" ? " (install Godot 4.4 or set REA_GODOT to the binary)" : ""}`;
-    else if (r.error?.code === "EACCES") problem = `${exe} cannot be run (not an executable file${port.cmd[0] === "godot" ? "; set REA_GODOT to the Godot 4.4 binary" : ""})`;
-    else if (r.error?.code === "ETIMEDOUT") problem = `port did not finish within ${+(timeout / 1000).toFixed(1)} s`;
-    else if (r.error?.code === "ENOBUFS") problem = `port printed more than ${maxBuffer} bytes`;
+    if (code === "ENOENT") problem = `${exe} not found${port.cmd[0] === "godot" ? " (install Godot 4.4 or set REA_GODOT to the binary)" : ""}`;
+    else if (code === "EACCES") problem = `${exe} cannot be run (not an executable file${port.cmd[0] === "godot" ? "; set REA_GODOT to the Godot 4.4 binary" : ""})`;
+    else if (code === "ETIMEDOUT") problem = `port did not finish within ${+(timeout / 1000).toFixed(1)} s`;
+    else if (code === "ENOBUFS") problem = `port printed more than ${maxBuffer} bytes`;
     else if (r.status !== 0) {
       if (r.signal) problem = `port was killed by ${r.signal}`;
       else {
@@ -254,7 +274,7 @@ export function verifyPort(root, name, portName, log = console.log, { timeout = 
         try { out = JSON.parse(text); parsed = true; break; } catch (e) { parseError = e; /* try the next reading */ }
       }
       if (!parsed) {
-        const detail = start === -1 ? `: ${outputSnippet(r.stdout)}` : ` (${parseError.message.replace(/\s+/g, " ")})`;
+        const detail = start === -1 ? `: ${outputSnippet(r.stdout)}` : ` (${(parseError as Error).message.replace(/\s+/g, " ")})`;
         problem = `port printed something that is not JSON${detail}`;
       }
       if (!problem) {
@@ -266,7 +286,7 @@ export function verifyPort(root, name, portName, log = console.log, { timeout = 
         }
       }
     }
-    if (problem) { failures.push({ file, problem }); log(`  FAIL ${file}: ${problem}`); if (r.error?.code === "ENOENT" || r.error?.code === "EACCES") break; }
+    if (problem) { failures.push({ file, problem }); log(`  FAIL ${file}: ${problem}`); if (code === "ENOENT" || code === "EACCES") break; }
     else { passed++; inputs += c.inputs.length; frames += c.trace.length; log(`  ok   ${file}  (${c.inputs.length} inputs)`); }
   }
   return { name, port: portName, cases: cases.length, passed, inputs, frames, failures };
@@ -276,16 +296,16 @@ export function verifyPort(root, name, portName, log = console.log, { timeout = 
 // run (its build fails, or the game has no such port) is that port's failure, with the reason in
 // `error`; the next port and game still run. With `skipMissing` (the default for more than one game), a game
 // without `portName` is skipped instead.
-export function verifyGames(root, names, portName, log = console.log, { skipMissing = names.length > 1, ...limits } = {}) {
-  const results = [];
+export function verifyGames(root: string, names: string[], portName: string | null, log: Log = console.log, { skipMissing = names.length > 1, ...limits }: Limits & {skipMissing?: boolean} = {}) {
+  const results: RunResult[] = [];
   for (const g of names) {
     let meta;
     try {
       ({ meta } = loadGame(root, g));
     } catch (e) {
       if (names.length === 1 && !skipMissing) throw e;
-      log(`${g}\n  FAIL ${e.message}`);
-      results.push({ name: g, port: null, cases: 0, passed: 0, inputs: 0, frames: 0, failures: [], error: e.message });
+      log(`${g}\n  FAIL ${(e as Error).message}`);
+      results.push({ name: g, port: null, cases: 0, passed: 0, inputs: 0, frames: 0, failures: [], error: (e as Error).message });
       continue;
     }
     if (portName && skipMissing && !Object.hasOwn(meta.ports, portName)) {
@@ -306,8 +326,8 @@ export function verifyGames(root, names, portName, log = console.log, { skipMiss
         r = verifyPort(root, g, p, log, limits);
         log(`  => ${r.passed}/${r.cases} cases identical, ${r.inputs} inputs, ${r.frames} recorded states`);
       } catch (e) {
-        r = { name: g, port: p, cases: 0, passed: 0, inputs: 0, frames: 0, failures: [], error: e.message };
-        log(`  FAIL ${e.message}`);
+        r = { name: g, port: p, cases: 0, passed: 0, inputs: 0, frames: 0, failures: [], error: (e as Error).message };
+        log(`  FAIL ${(e as Error).message}`);
       }
       results.push(r);
     }
@@ -316,7 +336,7 @@ export function verifyGames(root, names, portName, log = console.log, { skipMiss
 }
 
 // One line per game and port, for the end of a run; a port that failed starts with FAIL.
-export function summaryLines(results) {
+export function summaryLines(results: RunResult[]) {
   const labels = results.map((r) => r.port ? `${r.name} / ${r.port}` : r.name);
   const width = Math.max(0, ...labels.map((l) => l.length)) + 2;
   return results.map((r, i) => {
@@ -329,7 +349,7 @@ export function summaryLines(results) {
 // Gzips every plain .json case; packed counts the files gzipped now, alreadyPacked the .json.gz ones found as they were.
 // A .json that is next to a .json.gz holding the same bytes is what a pack leaves when it stops after the gzip: it is
 // deleted (`repaired` counts them, and is only there when there were some). One that differs is not decided here.
-export function packCases(root, name) {
+export function packCases(root: string, name: string) {
   const { dir } = loadGame(root, name);
   const cd = path.join(dir, "cases");
   if (!fs.existsSync(cd)) throw new Error(`${name} has no cases yet; run: rea-games record ${name}`);
@@ -337,7 +357,7 @@ export function packCases(root, name) {
   const files = fs.readdirSync(cd).filter(isCaseFile);
   const gz = files.filter((x) => x.endsWith(".json.gz"));
   const plain = files.filter((x) => x.endsWith(".json"));
-  const same = (f) => {
+  const same = (f: string) => {
     try {
       return fs.readFileSync(path.join(cd, f)).equals(zlib.gunzipSync(fs.readFileSync(path.join(cd, f + ".gz"))));
     } catch {
@@ -366,13 +386,13 @@ export function packCases(root, name) {
 }
 
 // Bytes as MB, or as KB below 0.1 MB so small games do not all read "0.0 MB".
-export function formatSize(bytes) {
+export function formatSize(bytes: number) {
   return bytes < 1e5 ? `${(bytes / 1e3).toFixed(1)} KB` : `${(bytes / 1e6).toFixed(1)} MB`;
 }
 
 // One line of `rea-games pack` output for a packCases result.
-export function packLine(name, r) {
-  const cases = (n) => `${n} case${n === 1 ? "" : "s"}`;
+export function packLine(name: string, r: ReturnType<typeof packCases>) {
+  const cases = (n: number) => `${n} case${n === 1 ? "" : "s"}`;
   const repaired = r.repaired ? `; removed ${r.repaired} leftover .json that matched its .json.gz` : "";
   if (!r.packed) return `${name}: ${r.alreadyPacked ? `already packed (${cases(r.alreadyPacked)})` : "no cases to pack"}${repaired}`;
   const also = r.alreadyPacked ? `, ${r.alreadyPacked} already packed` : "";

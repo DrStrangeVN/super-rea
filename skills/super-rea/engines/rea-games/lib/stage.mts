@@ -8,27 +8,27 @@ import path from "node:path";
 
 // Without `only`, record every case. An explicit empty list or an unknown case name throws ENOCASE
 // before anything is recorded, instead of looking like a run that worked.
-export function pickCases(all, only) {
+export function pickCases<T extends {name: string}>(all: T[], only?: string[]) {
   if (!only) return all;
   const unknown = only.filter((n) => !all.some((c) => c.name === n));
   if (only.length === 0 || unknown.length) {
     const why = only.length === 0 ? "no cases requested" : `no case ${unknown.map((n) => JSON.stringify(n)).join(", ")}`;
-    const err = new Error(`${why} (cases: ${all.map((c) => c.name).join(", ")})`);
+    const err: NodeJS.ErrnoException = new Error(`${why} (cases: ${all.map((c) => c.name).join(", ")})`);
     err.code = "ENOCASE";
     throw err;
   }
   return all.filter((c) => only.includes(c.name));
 }
 
-const isCase = (f) => !f.startsWith(".") && (f.endsWith(".json") || f.endsWith(".json.gz"));
-const present = (p) => { try { fs.lstatSync(p); return true; } catch { return false; } };
+const isCase = (f: string) => !f.startsWith(".") && (f.endsWith(".json") || f.endsWith(".json.gz"));
+const present = (p: string) => { try { fs.lstatSync(p); return true; } catch { return false; } };
 
-export async function stageCases(casesDir, fill, { partial = false } = {}) {
+export async function stageCases<T>(casesDir: string, fill: (write: (file: string, text: string) => void) => T | Promise<T>, { partial = false } = {}) {
   fs.mkdirSync(casesDir, { recursive: true });
   sweepStages(casesDir);
   const stage = fs.mkdtempSync(path.join(casesDir, ".record-"));
   fs.writeFileSync(path.join(stage, ".pid"), String(process.pid));
-  const staged = [];
+  const staged: string[] = [];
   let result;
   try {
     result = await fill((file, text) => {
@@ -48,14 +48,14 @@ export async function stageCases(casesDir, fill, { partial = false } = {}) {
   } catch (e) {
     if (!staged.length) throw e;
     throw new Error(
-      `${e.message} (the new cases are in place; the stage is left at ${stage}; the next record removes it)`,
+      `${(e as Error).message} (the new cases are in place; the stage is left at ${stage}; the next record removes it)`,
       { cause: e },
     );
   }
   return result;
 }
 
-function swap(casesDir, stage, staged, partial) {
+function swap(casesDir: string, stage: string, staged: string[], partial: boolean) {
   const old = path.join(stage, ".old");
   const names = partial ? staged.flatMap((f) => [f, `${f}.gz`]) : fs.readdirSync(casesDir).filter(isCase);
   const before = names.filter((f) => present(path.join(casesDir, f)));
@@ -71,8 +71,8 @@ function swap(casesDir, stage, staged, partial) {
       restore(casesDir, stage);
     } catch (restoreError) {
       throw new Error(
-        `${e.message}; the old cases could not all be put back; ` +
-        `recovery stage left at ${stage}; restore failed: ${restoreError.message}`,
+        `${(e as Error).message}; the old cases could not all be put back; ` +
+        `recovery stage left at ${stage}; restore failed: ${(restoreError as Error).message}`,
         { cause: e },
       );
     }
@@ -81,30 +81,30 @@ function swap(casesDir, stage, staged, partial) {
       fs.renameSync(stage, kept);
     } catch (renameError) {
       throw new Error(
-        `${e.message} (the old cases are back in place; the new recording is still in ${stage}; ` +
-        `move it out before the next record, which may delete it; rename failed: ${renameError.message})`,
+        `${(e as Error).message} (the old cases are back in place; the new recording is still in ${stage}; ` +
+        `move it out before the next record, which may delete it; rename failed: ${(renameError as Error).message})`,
         { cause: e },
       );
     }
-    throw new Error(`${e.message} (the old cases are back in place; the new recording is kept in ${kept})`, { cause: e });
+    throw new Error(`${(e as Error).message} (the old cases are back in place; the new recording is kept in ${kept})`, { cause: e });
   }
 }
 
 // undo an interrupted swap: new cases already moved in go back to the stage, the old ones go back to casesDir
-function restore(casesDir, stage) {
+function restore(casesDir: string, stage: string) {
   const { old, new: staged } = JSON.parse(fs.readFileSync(path.join(stage, ".commit"), "utf8"));
   for (const f of staged) if (present(path.join(casesDir, f)) && !present(path.join(stage, f))) fs.renameSync(path.join(casesDir, f), path.join(stage, f));
   for (const f of old) if (present(path.join(stage, ".old", f))) fs.renameSync(path.join(stage, ".old", f), path.join(casesDir, f));
   fs.rmSync(path.join(stage, ".commit"), { force: true });
 }
 
-function running(pid) {
+function running(pid: number) {
   if (!Number.isInteger(pid) || pid <= 0) return false;
-  try { process.kill(pid, 0); return true; } catch (e) { return e.code === "EPERM"; }
+  try { process.kill(pid, 0); return true; } catch (e) { return (e as NodeJS.ErrnoException).code === "EPERM"; }
 }
 
 // stages a killed `record` left behind: finished swaps are removed, interrupted ones are undone first
-export function sweepStages(casesDir) {
+export function sweepStages(casesDir: string) {
   for (const f of fs.readdirSync(casesDir)) {
     if (!f.startsWith(".record-")) continue;
     const stage = path.join(casesDir, f);
@@ -121,7 +121,7 @@ export function sweepStages(casesDir) {
         restore(casesDir, stage);
       } catch (e) {
         throw new Error(
-          `${e.message}; an earlier recording could not be undone; its stage is left at ${stage}, ` +
+          `${(e as Error).message}; an earlier recording could not be undone; its stage is left at ${stage}, ` +
           `and old cases not yet put back are in ${path.join(stage, ".old")}; the next record tries again`,
           { cause: e },
         );

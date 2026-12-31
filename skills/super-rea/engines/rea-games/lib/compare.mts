@@ -1,5 +1,5 @@
 // Deep comparison that ignores object key order and reports the first difference.
-export function firstDiff(a, b, at = "") {
+export function firstDiff(a: unknown, b: unknown, at = ""): string | null {
   if (a === b) return null;
   if (typeof a === "number" && typeof b === "number") {
     return Object.is(a, b) || a === b ? null : `${label(at)}: ${a} != ${b}`;
@@ -16,7 +16,7 @@ export function firstDiff(a, b, at = "") {
     for (const k of [...keys].sort()) {
       if (!Object.hasOwn(a, k)) return `${at}.${k}: missing in expected`;
       if (!Object.hasOwn(b, k)) return `${at}.${k}: missing in port`;
-      const d = firstDiff(a[k], b[k], `${at}.${k}`);
+      const d = firstDiff(Reflect.get(a, k), Reflect.get(b, k), `${at}.${k}`);
       if (d) return d;
     }
     return null;
@@ -24,11 +24,11 @@ export function firstDiff(a, b, at = "") {
   return `${label(at)}: ${value(a)} != ${value(b)}`;
 }
 
-function label(at) {
+function label(at: string) {
   return at || "(root)";
 }
 
-function value(v) {
+function value(v: unknown) {
   const text = JSON.stringify(v) ?? String(v);
   return text.length <= 200 ? text : text.slice(0, 197) + "...";
 }

@@ -58,7 +58,7 @@ async function main() {
       const { dir, meta } = loadGame(root, g);
       const original = meta.original?.repo ? `${meta.original.repo} (${meta.original.license ?? "unknown licence"})` : "unknown";
       console.log(`${g.padEnd(width)} original: ${original}  ports: ${Object.keys(meta.ports).join(", ") || "none"}  cases: ${caseFiles(dir).length}`);
-    } catch (e) { hadError = true; console.error(e.message); }
+    } catch (e) { hadError = true; console.error((e as Error).message); }
     if (hadError) process.exitCode = 1;
     return;
   }
@@ -104,7 +104,8 @@ async function main() {
     let mod;
     try {
       mod = await import(pathToFileURL(recorderPath).href);
-    } catch (e) {
+    } catch (error) {
+      const e = error as Error;
       const url = pathToFileURL(recorderPath).href;
       const escapedUrl = url.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
       let lineMatch = String(e?.stack || "").match(new RegExp(`${escapedUrl}:(\\d+)`));
@@ -147,7 +148,7 @@ async function main() {
         console.log(packLine(g, packCases(root, g)));
       } catch (e) {
         hadError = true;
-        console.error(e.message);
+        console.error((e as Error).message);
       }
     }
     if (hadError) process.exitCode = 1;
@@ -179,7 +180,7 @@ async function main() {
     if (portMissing) {
       let detail = "";
       if (game === "all") {
-        const allPorts = new Set();
+        const allPorts = new Set<string>();
         for (const g of listGames(root)) {
           try {
             for (const p of Object.keys(loadGame(root, g).meta.ports)) allPorts.add(p);

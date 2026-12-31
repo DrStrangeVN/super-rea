@@ -5,7 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-export function checkDemoArgs(metaUrl, argv = process.argv) {
+export function checkDemoArgs(metaUrl: string, argv = process.argv) {
   const file = fileURLToPath(metaUrl);
   const name = path.basename(file, ".mjs");
   const first = argv[2];

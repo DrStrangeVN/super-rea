@@ -1,5 +1,5 @@
 // Small seeded generator (mulberry32). Used to make recordings repeatable.
-export function mulberry32(seed) {
+export function mulberry32(seed: number) {
   let a = seed >>> 0;
   return function () {
     a = (a + 0x6d2b79f5) >>> 0;

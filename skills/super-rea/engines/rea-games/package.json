@@ -50,13 +50,23 @@
     "!games/*/ports/unity/Build/",
     "!games/*/ports/unity/runner/bin/",
     "!games/*/ports/unity/runner/obj/",
-    "!games/*/ports/**/node_modules/"
+    "!games/*/ports/**/node_modules/",
+    "!**/*.mts"
   ],
   "engines": {
     "node": ">=22"
   },
   "scripts": {
     "verify": "node bin/rea-games.mjs verify all",
-    "test": "node --test \"test/**/*.test.mjs\""
+    "test": "node --test \"test/**/*.test.mjs\"",
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc --noEmit",
+    "prepare": "npm run build",
+    "pretest": "npm run build",
+    "preverify": "npm run build"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.8",
+    "typescript": "5.9.3"
   }
 }
