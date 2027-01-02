@@ -33,18 +33,27 @@ In a source checkout, run `npm ci` to compile the TypeScript modules and `npm ru
    after one input or frame. Read it from the live game, or, when the state is private, from what it draws.
    Cover: every kind of enemy/obstacle/item, win, lose, restart, the edges (empty, full, maximum speed), odd frame
    times, and at least one saved state that is one step from each ending. Look at what the cases really contain.
-4. **Write `GAME.md`** from the recording, following the format in [`docs/game-md.md`](../../docs/game-md.md): constants, the order of operations inside one step, formulas, quirks
-   (including bugs the original has: keep them, the port must match), and what is **not** modelled and why that
-   cannot change the trace.
+4. **Inspect & write `GAME.md`** from the recording: run `rea-games inspect <game>` to extract the recorded state
+   schema, observed min/max field bounds, input alphabet, RNG tape profile, and original RNG/timer hotspots, then write
+   `GAME.md` following [`docs/game-md.md`](../../docs/game-md.md): constants, the order of operations inside one step,
+   formulas, quirks (including bugs the original has: keep them, the port must match), and what is **not** modelled and
+   why that cannot change the trace.
 5. **Write the port** as pure logic: no DOM, no clock, an injected `rng`. A runner reads a case without `trace` on stdin and prints
    `{trace, tapeUsed}`. Do not translate the original line by line; write from `GAME.md`, then check.
+   You can also drive any OpenAI-compatible model you choose through steps 4–7 automatically with
+   `rea-games build <game> --port <name> --model <id> --base-url <url> --mutate` (use `--dry-run` first to validate
+   setup; set `REA_API_KEY` or `OPENAI_API_KEY` in the environment).
 6. **Verify**: `rea-games verify <game> --port <name>`. The first difference is printed with its path
    (`trace[412].tRex.yPos: 46 != 45.5`). Fix the port, not the case. Use the number, not a guess.
 7. **Break it on purpose** in at least three ways (change a constant, an offset, an off-by-one) and see `verify` fail
-   each time with a trace difference, not a crash. A check that cannot fail proves nothing. Put the numbers in the PR.
-8. **Play it** in the engine: a web page with your own art, then Godot/Bevy/Unity ports that run the same cases.
-   The reference Unity port is `games/2048/ports/unity`: plain C# rules shared by the scene and a `dotnet` runner. An engine port counts as verified
-   only when it runs the cases through a runner; otherwise label it "not verified".
+   each time with a trace difference, not a crash — or run `rea-games mutate <game> --port <name>` (or pass `--mutate`
+   to `rea-games build`) to automate this check. A check that cannot fail proves nothing. Put the numbers in the PR.
+8. **Play it** in the engine: a web page with your own art (see [`docs/studio-polish.md`](../../docs/studio-polish.md)
+   for DPR canvas sync, zero-dependency WebAudio SFX, clean sprite alpha, and mobile touch guidelines), then
+   Godot/Bevy/Unity ports that run the same cases.
+   The reference Unity port is `games/2048/ports/unity` (see [`docs/unity.md`](../../docs/unity.md) for the Unity 6 &
+   3D architecture guide): plain C# 9 rules shared by the scene and a headless `dotnet` runner. An engine port counts as
+   verified only when it runs the cases through a runner; otherwise label it "not verified".
 9. **Register and pack.** List each port under `ports` in `game.json`: `cmd` (the runner, run from `games/<game>`),
    optional `build` (run once before the cases), and `play` for the web page that `node scripts/bundle.mjs` turns
    into `docs/play/<game>.html`. Then run `rea-games pack <game>`: the repository keeps cases gzipped, and a

@@ -8,7 +8,11 @@ import path from "node:path";
 const TYPES: Record<string, string> = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".gif": "image/gif" };
 
 export function serveDir(dir: string) {
-  const base = path.resolve(dir);
+  // The real folder, so a symlinked dir (macOS /tmp) and the files under it agree; a missing folder stays lexical
+  // and every request 404s, as before.
+  let base = path.resolve(dir);
+  try { base = fs.realpathSync(base); } catch {}
+  const prefix = base.endsWith(path.sep) ? base : base + path.sep;
   const server = http.createServer((q, r) => {
     let f;
     try {
@@ -16,9 +20,13 @@ export function serveDir(dir: string) {
       if (url.includes("\0")) throw new Error("NUL");
       f = path.resolve(base, "." + (url.endsWith("/") ? url + "index.html" : url));
     } catch { r.statusCode = 400; r.end(); return; }
-    if (!f.startsWith(base + path.sep)) { r.statusCode = 403; r.end(); return; }
+    if (!f.startsWith(prefix)) { r.statusCode = 403; r.end(); return; }
+    // The lexical path is inside, but a symlink in it can point out of the folder; judge the real target.
+    let real;
+    try { real = fs.realpathSync(f); } catch { r.statusCode = 404; r.end(); return; }
+    if (real !== base && !real.startsWith(prefix)) { r.statusCode = 403; r.end(); return; }
     try {
-      const body = fs.readFileSync(f);
+      const body = fs.readFileSync(real);
       r.setHeader("content-type", TYPES[path.extname(f).toLowerCase()] ?? "application/octet-stream");
       r.end(body);
     } catch { r.statusCode = 404; r.end(); }

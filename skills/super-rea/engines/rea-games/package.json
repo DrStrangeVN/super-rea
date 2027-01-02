@@ -41,6 +41,8 @@
     "NOTICE",
     "DECISIONS.md",
     "docs/game-md.md",
+    "docs/studio-polish.md",
+    "docs/unity.md",
     "docs/assets/logo.png",
     "!games/*/ports/bevy/target/",
     "!games/*/ports/unity/Library/",
@@ -67,6 +69,6 @@
   },
   "devDependencies": {
     "@types/node": "22.20.8",
-    "typescript": "5.9.3"
+    "typescript": "7.1.2"
   }
 }
